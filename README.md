@@ -7,6 +7,8 @@ Built with Plotly Dash.
 > This is an independent project built on publicly available data. It is not
 > affiliated with or endorsed by the U.S. Department of Agriculture.
 
+![Dashboard screenshot showing crop and livestock prices received against prices paid, indexed to 2011 = 100](docs/screenshot.png)
+
 ## Status
 
 A two-panel chart of prices paid against prices received for crop and livestock
