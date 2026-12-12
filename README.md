@@ -9,9 +9,9 @@ Built with Plotly Dash.
 
 ## Status
 
-**Phase 1 — replication.** The app currently renders a single static two-panel chart
-showing prices paid against prices received for each sector. Phase 2 will add interactivity and
-additional data sources.
+**Beta.** The app currently renders a single static two-panel chart of prices paid
+against prices received for crop and livestock farms. Phase 2 will add interactivity
+and additional data sources.
 
 ## Credits
 
