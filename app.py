@@ -221,7 +221,7 @@ def build_figure() -> go.Figure:
 
     fig.update_xaxes(
         range=[FIRST_DATE - pd.DateOffset(months=3), LAST_DATE + pd.DateOffset(months=3)],
-        dtick="M24", tickformat="%Y",
+        dtick="M24", tickformat="%b %Y", hoverformat="%b %Y",
         showgrid=True, gridcolor=GRID,
         showline=True, linecolor=AXIS, ticks="outside", tickcolor=AXIS,
         tickfont=dict(size=10, color=BODY),
