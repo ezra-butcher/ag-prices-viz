@@ -15,20 +15,21 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from dash import Dash, Input, Output, State, dcc, html
+from dash import Dash, Input, Output, State, ctx, dcc, html
 
 import fetch_data
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
-DEFAULT_BASE = None       # None = most recent month (= 100); or (year, month), with month 0
-                          # meaning that whole year's average. (2011, 0) is NASS's own base.
+DEFAULT_BASE = (2011, 0)  # (year, month), with month 0 meaning that whole year's average.
+                          # (2011, 0) is NASS's own base, so the default shows the published
+                          # values. None = most recent month.
 START = "2011-01"         # default first month plotted; users can change the range
 
 PANELS = ["Crop farms", "Livestock farms"]
 
 TITLE = "Agricultural Sector Price-Cost Margins"
-BETA = True   # shows a "Beta" tag next to the title; set False to remove
+BETA = False  # shows a "Beta" tag next to the title when True
 SUBTITLE = (
     "Source: USDA NASS Agricultural Prices — prices farmers pay for inputs vs. "
     "prices they receive, monthly, {first}–{last}"
@@ -418,15 +419,17 @@ def normalise_range(lo: int, hi: int) -> tuple:
     return f"{month_at(lo):%Y-%m}", f"{month_at(hi):%Y-%m}"
 
 
-def month_dropdown(id_: str, value: int):
-    return dcc.Dropdown(
-        id=id_, value=value, clearable=False, searchable=False, className="dd-month",
-        options=[{"label": m, "value": i} for i, m in enumerate(MONTH_NAMES, start=1)],
-    )
+# One-click bases next to the dropdowns: the most recent month, and NASS's own base
+# (2011 average), which shows the published values unchanged. Month 0 = year average.
+PRESETS = [
+    ("base-latest", "Latest month",
+     (LAST_DATE.year, LAST_DATE.month)),
+    ("base-published", "As published by USDA", (2011, 0)),
+]
 
 
 def base_month_options(year: int) -> list:
-    """Months of `year` present in the data, plus the year average when complete."""
+    """Months of `year` present in the data, plus the year average when it is complete."""
     opts = [{"label": "Year avg", "value": 0}] if base_valid(year, 0) else []
     opts += [
         {"label": m, "value": i} for i, m in enumerate(MONTH_NAMES, start=1) if base_valid(year, i)
@@ -471,17 +474,6 @@ app.layout = html.Div(
                         {"label": "Year-over-year % change", "value": VIEW_YOY},
                     ],
                 ),
-                html.Div(
-                    id="base-control", className="base-control",
-                    children=[
-                        html.Label("Base (= 100)"),
-                        dcc.Dropdown(
-                            id="base-month", value=BASE_DEFAULT[1], clearable=False, searchable=False,
-                            className="dd-month", options=base_month_options(BASE_DEFAULT[0]),
-                        ),
-                        year_dropdown("base-year", BASE_DEFAULT[0]),
-                    ],
-                ),
             ],
         ),
         html.Div(
@@ -496,6 +488,22 @@ app.layout = html.Div(
                 ),
             ],
         ),
+        html.Div(
+            id="base-control", className="base-control",
+            children=[
+                html.Label("Base (= 100)"),
+                *[
+                    html.Button(label, id=id_, n_clicks=0, className="preset")
+                    for id_, label, _ in PRESETS
+                ],
+                html.Span("or", className="preset-or"),
+                dcc.Dropdown(
+                    id="base-month", value=BASE_DEFAULT[1], clearable=False, searchable=False,
+                    className="dd-month", options=base_month_options(BASE_DEFAULT[0]),
+                ),
+                year_dropdown("base-year", BASE_DEFAULT[0]),
+            ],
+        ),
         dcc.Graph(
             id="squeeze",
             figure=build_figure(*BASE_DEFAULT, START, f"{LAST_DATE:%Y-%m}"),
@@ -503,12 +511,13 @@ app.layout = html.Div(
                     "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d"]},
         ),
         html.P(id="calc-note", className="calc-note"),
+        html.P(id="read-note", className="calc-note"),
         html.Div(
             id="legend",
             className="legend",
             children=[
-                legend_key(FILL_SQUEEZE, "Costs exceed prices"),
-                legend_key(FILL_MARGIN, "Prices exceed costs"),
+                legend_key(FILL_SQUEEZE, "Costs up more than prices since base"),
+                legend_key(FILL_MARGIN, "Prices up more than costs since base"),
             ],
         ),
         html.Div(
@@ -519,6 +528,16 @@ app.layout = html.Div(
         ),
     ],
 )
+
+
+@app.callback(
+    Output("base-year", "value"),
+    Output("base-month", "value", allow_duplicate=True),
+    *[Input(id_, "n_clicks") for id_, _, _ in PRESETS],
+    prevent_initial_call=True,
+)
+def pick_preset(*_):
+    return {id_: base for id_, _, base in PRESETS}[ctx.triggered_id]
 
 
 @app.callback(
@@ -535,11 +554,29 @@ def sync_base_month(year, current):
 
 
 @app.callback(
+    *[Output(id_, "className") for id_, _, _ in PRESETS],
+    Input("base-year", "value"),
+    Input("base-month", "value"),
+)
+def mark_active_preset(year, month):
+    """Highlight the preset that matches the dropdowns, if any."""
+    return [("preset active" if (year, month) == base else "preset") for _, _, base in PRESETS]
+
+
+READ_NOTE = (
+    "The shading compares changes since the base period, when both lines equal 100: green "
+    "where prices have risen more (or fallen less) than costs, red where costs have. It is "
+    "not a dollar margin, and choosing a different base changes it."
+)
+
+
+@app.callback(
     Output("squeeze", "figure"),
     Output("legend", "style"),
     Output("calc-note", "children"),
     Output("base-control", "style"),
     Output("subtitle", "children"),
+    Output("read-note", "children"),
     Input("view", "value"),
     Input("base-year", "value"),
     Input("base-month", "value"),
@@ -556,14 +593,14 @@ def update_view(view, base_year, base_month, dates):
             f"USDA publishes these indexes on a 2011 = 100 base; the app rebases them "
             f"so {base_label(base_year, base_month)} = 100."
         )
-        return build_figure(base_year, base_month, start, end), {}, note, {}, head
+        return build_figure(base_year, base_month, start, end), {}, note, {}, head, READ_NOTE
     # The shading legend and base only apply to the level view; flag the figures
     # as calculated so they aren't read as published USDA values.
     return (
         build_change_figure(view, start, end), {"display": "none"},
         "Percent changes are calculated from the NASS index series shown in the "
         "index view; they are not published by USDA.",
-        {"display": "none"}, head,
+        {"display": "none"}, head, "",
     )
 
 
