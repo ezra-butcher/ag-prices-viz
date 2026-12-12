@@ -1,6 +1,6 @@
 # USDA Price-Cost Margins Dashboard
 
-An interactive dashboard comparing the prices farmers **pay** for inputs against the prices they **receive** for what they sell, split between crop farms and livestock farms, monthly since 2019.
+An interactive dashboard comparing the prices farmers **pay** for inputs against the prices they **receive** for what they sell, split between crop farms and livestock farms, monthly since 1995.
 
 Built with Plotly Dash.
 
@@ -9,9 +9,9 @@ Built with Plotly Dash.
 
 ## Status
 
-**Beta.** The app currently renders a single static two-panel chart of prices paid
-against prices received for crop and livestock farms. Phase 2 will add interactivity
-and additional data sources.
+**Beta.** A two-panel chart of prices paid against prices received for crop and
+livestock farms, with a **View** toggle between the index level, month-over-month %
+change and year-over-year % change. Further data sources are planned.
 
 ## Credits
 
@@ -34,9 +34,29 @@ Four national monthly series are pulled, all on NASS's 2011 = 100 base:
 Note NASS's own naming asymmetry: prices *received* indexes are keyed on `... TOTALS`
 commodities, prices *paid* indexes on `... SECTOR` ones.
 
-The cache keeps the raw 2011 = 100 values; `app.py` rebases them so the `BASE_YEAR`
-calendar year averages 100. Prices-paid data is monthly from 1995 onward (quarterly
-1990–1994), which is well before the 2019 start of the current view.
+The cache keeps the raw 2011 = 100 values as published. The app rebases them on
+request (see Views). Prices-paid data is monthly from 1995 onward (quarterly
+1990–1994), so the app's history starts in 1995, and a **Dates** slider selects the
+plotted range by month (default `START` to the latest month).
+
+## Views
+
+- **Index** — the NASS series rebased so a user-chosen **base** equals 100: a single
+  month (the default is the most recent month) or a whole year's average. Choosing
+  "2011 avg" reproduces NASS's published values. The base is a free choice, so the
+  shading changes with it: prices and costs are each rebased to 100 in the base
+  period, so the chart shows which has moved more *since then*, not a published
+  ratio. A single month is a noisier base than a year average, particularly for
+  prices received; with the latest month as the base every line ends at exactly 100.
+- **Month-over-month % change** and **Year-over-year % change** — calculated in the app
+  from the same series, so they are not USDA-published figures and the app says so
+  beneath the chart. Changes are measured on a calendar-monthly grid, so a missing
+  month gives no value rather than a change over a longer span. The first plotted
+  month uses data from before the selected start month, so the lines begin at the
+  same date as the level view. A percent change is the same on the rebased index as on the raw index.
+
+The green/red shading applies to the level view only; it compares the two levels,
+which has no equivalent for rates of change.
 
 ## Chart Construction
 
@@ -71,7 +91,8 @@ Constants at the top of `app.py`:
 
 | Constant | Purpose |
 |---|---|
-| `BASE_YEAR` | Year whose monthly average is rebased to 100 (also sets the chart's start) |
+| `DEFAULT_BASE` | Default base: `None` for the most recent month, or `(year, month)`; month `0` means that year's average (`(2011, 0)` is NASS's own base) |
+| `START` | Default first month plotted (`"YYYY-MM"`); users change the range with the Dates slider |
 | `TITLE` / `SUBTITLE` | Headline text |
 | `BETA` | Shows or hides the "Beta" tag next to the title |
 

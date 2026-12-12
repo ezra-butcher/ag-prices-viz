@@ -78,3 +78,38 @@ body {
     vertical-align: middle;
     color: #14532d;
 }
+
+.view-toggle {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 4px 22px 0 22px;
+    font-size: 12px;
+    color: #3f4a45;
+}
+.view-toggle > label { font-weight: 600; }
+.view-toggle .dash-radioitems { display: flex; gap: 16px; }
+.view-toggle .dash-radioitems label { display: inline-flex; align-items: center; gap: 4px; }
+
+.calc-note {
+    margin: 2px 22px 6px 22px;
+    min-height: 0;
+    font-size: 11px;
+    color: #6b7671;
+}
+
+.base-control { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.base-control > label { font-weight: 600; }
+.base-control .dash-dropdown { width: 90px; font-size: 12px; }
+
+.range-control { display: flex; align-items: center; gap: 8px; margin: 6px 22px 0 22px; font-size: 12px; color: #3f4a45; }
+.range-control > label { font-weight: 600; }
+.range-control { align-items: flex-start; }
+.range-control > label { margin-top: 30px; }
+.range-control > div { flex: 1; padding: 34px 40px 0 8px; }
+.range-control .dash-slider-tooltip { white-space: nowrap; width: auto; height: auto; padding: 2px 6px; font-size: 11px; }
+.dd-month { width: 78px; font-size: 12px; }
+.dd-year { width: 88px; font-size: 12px; }
+
+.base-control .dd-month { width: 78px; }
+.base-control .dd-year { width: 88px; }
